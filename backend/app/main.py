@@ -2,6 +2,7 @@
 import csv
 import io
 import json
+import os
 import fitz
 
 from fastapi import FastAPI, UploadFile, File, Form, HTTPException
@@ -17,10 +18,22 @@ load_dotenv()
 
 app = FastAPI(title="Invoice Data Extractor")
 
+# CORS configuration
+# Add your deployed Vercel URL in Render environment variables.
+# Example:
+# FRONTEND_ORIGINS=http://localhost:5173,https://your-project.vercel.app
+
+origins = os.getenv(
+    "FRONTEND_ORIGINS",
+    "http://localhost:5173"
+).split(",")
+
+origins = [origin.strip().rstrip("/") for origin in origins if origin.strip()]
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:5173"],
-    allow_credentials=True,
+    allow_origins=origins,
+    allow_credentials=False,
     allow_methods=["*"],
     allow_headers=["*"],
 )
@@ -28,7 +41,10 @@ app.add_middleware(
 
 @app.get("/")
 def home():
-    return {"message": "Invoice Extractor API is running"}
+    return {
+        "message": "Invoice Extractor API is running",
+        "status": "healthy"
+    }
 
 
 @app.post("/extract")
@@ -46,25 +62,36 @@ async def extract(
             mime_type = file.content_type or "application/octet-stream"
 
             if file.filename.lower().endswith(".pdf"):
-                pdf = fitz.open(stream=content, filetype="pdf")
-                text = "\n".join(page.get_text() for page in pdf)
+                pdf = fitz.open(
+                    stream=content,
+                    filetype="pdf"
+                )
+
+                text = "\n".join(
+                    page.get_text() for page in pdf
+                )
+
+                pdf.close()
 
                 if not text.strip():
                     raise HTTPException(
-                        400,
-                        "This PDF has no selectable text. Try pasting its text."
+                        status_code=400,
+                        detail="This PDF has no selectable text. Try pasting its text."
                     )
 
             elif mime_type.startswith("image/"):
                 image_bytes = content
 
             else:
-                raise HTTPException(400, "Upload a PDF or image.")
+                raise HTTPException(
+                    status_code=400,
+                    detail="Upload a PDF or image."
+                )
 
         if not text and not image_bytes:
             raise HTTPException(
-                400,
-                "Upload an invoice or paste invoice text."
+                status_code=400,
+                detail="Upload an invoice or paste invoice text."
             )
 
         invoice = extract_invoice(
@@ -74,6 +101,7 @@ async def extract(
         )
 
         result = invoice.model_dump()
+
         result["validation"] = validate_invoice(invoice)
 
         return result
@@ -81,50 +109,72 @@ async def extract(
     except HTTPException:
         raise
 
-    except Exception as e:
-        raise HTTPException(500, str(e))
+    except Exception:
+        raise HTTPException(
+            status_code=500,
+            detail="Invoice extraction failed. Please try again."
+        )
 
 
 @app.post("/validate")
 async def revalidate(payload: dict):
     try:
-        invoice = Invoice.model_validate(payload)
+        # Remove frontend-only validation data
+        invoice_data = {
+            key: value
+            for key, value in payload.items()
+            if key != "validation"
+        }
+
+        invoice = Invoice.model_validate(invoice_data)
 
         return validate_invoice(invoice)
 
     except Exception as e:
-        raise HTTPException(400, detail=str(e))
+        raise HTTPException(
+            status_code=400,
+            detail=str(e)
+        )
 
 
 @app.post("/export")
 async def export(payload: dict):
-    output = io.StringIO()
-    writer = csv.writer(output)
+    try:
+        output = io.StringIO()
+        writer = csv.writer(output)
 
-    writer.writerow([
-        "vendor",
-        "invoice_number",
-        "date",
-        "currency",
-        "tax",
-        "total",
-        "line_items"
-    ])
+        writer.writerow([
+            "vendor",
+            "invoice_number",
+            "date",
+            "currency",
+            "tax",
+            "total",
+            "line_items"
+        ])
 
-    writer.writerow([
-        payload.get("vendor"),
-        payload.get("invoice_number"),
-        payload.get("date"),
-        payload.get("currency"),
-        payload.get("tax"),
-        payload.get("total"),
-        json.dumps(payload.get("line_items", []))
-    ])
+        writer.writerow([
+            payload.get("vendor"),
+            payload.get("invoice_number"),
+            payload.get("date"),
+            payload.get("currency"),
+            payload.get("tax"),
+            payload.get("total"),
+            json.dumps(payload.get("line_items", []))
+        ])
 
-    return StreamingResponse(
-        iter([output.getvalue()]),
-        media_type="text/csv",
-        headers={
-            "Content-Disposition": "attachment; filename=invoice.csv"
-        }
-    )
+        output.seek(0)
+
+        return StreamingResponse(
+            iter([output.getvalue()]),
+            media_type="text/csv",
+            headers={
+                "Content-Disposition": "attachment; filename=invoice.csv"
+            }
+        )
+
+    except Exception:
+        raise HTTPException(
+            status_code=500,
+            detail="CSV export failed."
+        )
