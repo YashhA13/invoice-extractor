@@ -1,0 +1,7 @@
+INVOICE
+Tech World
+Invoice Number: TW-404
+Date: 2026-04-01
+Keyboard x 2: 500
+Tax: 90
+Grand Total: 600

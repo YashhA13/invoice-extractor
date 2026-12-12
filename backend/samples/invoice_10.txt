@@ -1,0 +1,7 @@
+INVOICE
+Alpha Stores
+Invoice Number: AL-010
+Date: 2026-08-25
+Bags x 3: 300
+Tax: 30
+Grand Total: 330

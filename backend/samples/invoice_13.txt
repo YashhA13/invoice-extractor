@@ -1,0 +1,7 @@
+INVOICE
+Food Express
+Invoice Number: FE-313
+Date: 2026-10-05
+Groceries x 6: 600
+Tax: 60
+Grand Total: 700

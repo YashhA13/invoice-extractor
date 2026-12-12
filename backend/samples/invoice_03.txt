@@ -1,0 +1,9 @@
+Urban Furniture
+Invoice #UF-303
+Date: 2026-03-15
+Description: Chair
+Qty: 2
+Unit Price: 2500
+Amount: 5000
+Tax: 500
+Total Payable: 5500

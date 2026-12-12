@@ -1,0 +1,7 @@
+INVOICE
+City Pharmacy
+Invoice Number: CP-707
+Date: 2026-06-11
+Medicines x 5: 250
+Tax: 25
+Grand Total: 275

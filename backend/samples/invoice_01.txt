@@ -1,0 +1,7 @@
+INVOICE
+Nova Electronics
+Invoice Number: NE-101
+Date: 2026-01-10
+Laptop x 1: 1000
+Tax: 100
+Grand Total: 1100

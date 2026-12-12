@@ -1,0 +1,122 @@
+[
+  {
+    "vendor": "Nova Electronics",
+    "invoice_number": "NE-101",
+    "date": "2026-01-10",
+    "tax": 100,
+    "total": 1100,
+    "expected_items_sum": 1000
+  },
+  {
+    "vendor": "Fresh Mart",
+    "invoice_number": "FM-202",
+    "date": "2026-02-12",
+    "tax": 18,
+    "total": 118,
+    "expected_items_sum": 100
+  },
+  {
+    "vendor": "Urban Furniture",
+    "invoice_number": "UF-303",
+    "date": "2026-03-15",
+    "tax": 500,
+    "total": 5500,
+    "expected_items_sum": 5000
+  },
+  {
+    "vendor": "Tech World",
+    "invoice_number": "TW-404",
+    "date": "2026-04-01",
+    "tax": 90,
+    "total": 600,
+    "expected_items_sum": 500
+  },
+  {
+    "vendor": "ABC Stationery",
+    "invoice_number": "AS-505",
+    "date": "2026-04-19",
+    "tax": 10,
+    "total": 110,
+    "expected_items_sum": 100
+  },
+  {
+    "vendor": "Global Traders",
+    "invoice_number": "GT-606",
+    "date": "2026-05-20",
+    "tax": 200,
+    "total": 2200,
+    "expected_items_sum": 2000
+  },
+  {
+    "vendor": "City Pharmacy",
+    "invoice_number": "CP-707",
+    "date": "2026-06-11",
+    "tax": 25,
+    "total": 275,
+    "expected_items_sum": 250
+  },
+  {
+    "vendor": "Digital Hub",
+    "invoice_number": "DH-808",
+    "date": "2026-07-14",
+    "tax": 150,
+    "total": 1650,
+    "expected_items_sum": 1500
+  },
+  {
+    "vendor": "Office Supplies",
+    "invoice_number": "OS-909",
+    "date": "2026-08-02",
+    "tax": 50,
+    "total": 600,
+    "expected_items_sum": 500
+  },
+  {
+    "vendor": "Alpha Stores",
+    "invoice_number": "AL-010",
+    "date": "2026-08-25",
+    "tax": 30,
+    "total": 330,
+    "expected_items_sum": 300
+  },
+  {
+    "vendor": "Metro Systems",
+    "invoice_number": "MS-111",
+    "date": "2026-09-09",
+    "tax": 100,
+    "total": 1200,
+    "expected_items_sum": 1000
+  },
+  {
+    "vendor": "Bright Lights",
+    "invoice_number": "BL-212",
+    "date": "2026-09-21",
+    "tax": 40,
+    "total": 440,
+    "expected_items_sum": 400
+  },
+  {
+    "vendor": "Food Express",
+    "invoice_number": "FE-313",
+    "date": "2026-10-05",
+    "tax": 60,
+    "total": 700,
+    "expected_items_sum": 600
+  },
+  {
+    "vendor": "Smart Devices",
+    "invoice_number": "SD-414",
+    "date": "2026-11-12",
+    "tax": 80,
+    "total": 880,
+    "expected_items_sum": 800
+  },
+  {
+    "vendor": "Prime Hardware",
+    "invoice_number": "PH-515",
+    "date": "2026-12-01",
+    "tax": 120,
+    "total": 1320,
+    "expected_items_sum": 1200
+  }
+]

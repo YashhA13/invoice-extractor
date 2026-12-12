@@ -1,0 +1,9 @@
+Global Traders
+Invoice #GT-606
+Date: 2026-05-20
+Description: Monitor
+Qty: 2
+Unit Price: 1000
+Amount: 2000
+Tax: 200
+Total Payable: 2200

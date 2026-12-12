@@ -1,0 +1,9 @@
+Prime Hardware
+Invoice #PH-515
+Date: 2026-12-01
+Description: Tools
+Qty: 3
+Unit Price: 400
+Amount: 1200
+Tax: 120
+Total Payable: 1320

@@ -1,0 +1,9 @@
+Office Supplies
+Invoice #OS-909
+Date: 2026-08-02
+Description: Paper
+Qty: 10
+Unit Price: 50
+Amount: 500
+Tax: 50
+Total Payable: 600

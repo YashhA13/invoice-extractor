@@ -1,0 +1,9 @@
+Bright Lights
+Invoice #BL-212
+Date: 2026-09-21
+Description: LED bulbs
+Qty: 4
+Unit Price: 100
+Amount: 400
+Tax: 40
+Total Payable: 440
