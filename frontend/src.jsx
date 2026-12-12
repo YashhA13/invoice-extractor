@@ -6,14 +6,40 @@ import './style.css';
 // Deployed Render backend
 const API_BASE = 'https://invoice-extractor-ea9h.onrender.com';
 
+async function apiRequest(endpoint, options = {}) {
+  const response = await fetch(`${API_BASE}${endpoint}`, options);
+
+  let result;
+  try {
+    result = await response.json();
+  } catch {
+    throw new Error('Server returned an invalid response.');
+  }
+
+  if (!response.ok) {
+    throw new Error(
+      result.detail || `Request failed (${response.status})`
+    );
+  }
+
+  return result;
+}
+
 function App() {
   const [file, setFile] = useState(null);
   const [invoiceText, setInvoiceText] = useState('');
   const [data, setData] = useState(null);
   const [busy, setBusy] = useState(false);
+  const [validating, setValidating] = useState(false);
   const [error, setError] = useState('');
 
+  // Extract invoice
   async function extract() {
+    if (!file && !invoiceText.trim()) {
+      setError('Please upload an invoice or paste invoice text.');
+      return;
+    }
+
     setBusy(true);
     setError('');
     setData(null);
@@ -24,16 +50,12 @@ function App() {
     form.append('invoice_text', invoiceText);
 
     try {
-      const r = await fetch(`${API_BASE}/extract`, {
+      const result = await apiRequest('/extract', {
         method: 'POST',
         body: form
       });
 
-      const json = await r.json();
-
-      if (!r.ok) throw new Error(json.detail || 'Extraction failed');
-
-      setData(json);
+      setData(result);
     } catch (e) {
       setError(e.message);
     } finally {
@@ -41,37 +63,58 @@ function App() {
     }
   }
 
+  // Update extracted fields
   function update(key, value) {
-    setData(d => ({ ...d, [key]: value }));
+    setData(prev => ({
+      ...prev,
+      [key]: value
+    }));
   }
 
+  // Convert numeric fields before sending to backend
   function preparePayload() {
+    const number = (value, field) => {
+      if (value === '' || value === null || value === undefined) {
+        throw new Error(`${field} cannot be empty.`);
+      }
+
+      const parsed = Number(value);
+
+      if (!Number.isFinite(parsed)) {
+        throw new Error(`${field} must be a valid number.`);
+      }
+
+      return parsed;
+    };
+
     return {
       ...data,
-      tax: Number(data.tax || 0),
-      total: Number(data.total || 0),
+      tax: number(data.tax, 'Tax'),
+      total: number(data.total, 'Total'),
+
       line_items: data.line_items.map(item => ({
         ...item,
-        quantity: Number(item.quantity || 0),
-        unit_price: Number(item.unit_price || 0),
-        amount: Number(item.amount || 0)
+        quantity: number(item.quantity, 'Quantity'),
+        unit_price: number(item.unit_price, 'Unit price'),
+        amount: number(item.amount, 'Amount')
       }))
     };
   }
 
+  // Revalidate edited invoice
   async function revalidate() {
+    setValidating(true);
+
     try {
-      const response = await fetch(`${API_BASE}/validate`, {
+      const payload = preparePayload();
+
+      const result = await apiRequest('/validate', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(preparePayload())
+        headers: {
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify(payload)
       });
-
-      const result = await response.json();
-
-      if (!response.ok) {
-        throw new Error(result.detail || 'Validation failed');
-      }
 
       setData(prev => ({
         ...prev,
@@ -79,33 +122,57 @@ function App() {
       }));
 
       alert('Invoice revalidated successfully!');
-    } catch (error) {
-      alert(error.message);
+    } catch (e) {
+      alert(e.message);
+    } finally {
+      setValidating(false);
     }
   }
 
+  // Export invoice as CSV
   async function exportCsv() {
     try {
-      const r = await fetch(`${API_BASE}/export`, {
+      const payload = preparePayload();
+
+      const response = await fetch(`${API_BASE}/export`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(preparePayload())
+        headers: {
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify(payload)
       });
 
-      if (!r.ok) throw new Error('CSV export failed');
+      if (!response.ok) {
+        throw new Error('CSV export failed.');
+      }
 
-      const blob = await r.blob();
+      const blob = await response.blob();
       const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
 
+      const a = document.createElement('a');
       a.href = url;
       a.download = 'invoice.csv';
+      document.body.appendChild(a);
       a.click();
+      a.remove();
 
       URL.revokeObjectURL(url);
+
     } catch (e) {
       alert(e.message);
     }
+  }
+
+  // Update individual line items
+  function updateItem(index, key, value) {
+    setData(prev => ({
+      ...prev,
+      line_items: prev.line_items.map((item, i) =>
+        i === index
+          ? { ...item, [key]: value }
+          : item
+      )
+    }));
   }
 
   return (
@@ -116,16 +183,19 @@ function App() {
         <p>Turn messy invoices into structured, validated data.</p>
       </header>
 
+      {/* Upload Section */}
       <section className="panel">
         <h2>1. Upload invoice</h2>
 
         <label className="drop">
           <span>Choose PDF or image</span>
+
           <input
             type="file"
             accept=".pdf,image/*"
-            onChange={e => setFile(e.target.files[0])}
+            onChange={e => setFile(e.target.files[0] || null)}
           />
+
           <small>
             {file ? file.name : 'PDF, PNG, JPG supported'}
           </small>
@@ -147,42 +217,62 @@ function App() {
         {error && <p className="error">{error}</p>}
       </section>
 
+      {/* Results Section */}
       {data && (
         <section className="panel">
+
           <div className="result-head">
             <h2>2. Review extracted fields</h2>
-            <span className={data.validation.valid ? 'good' : 'bad'}>
-              {data.validation.valid ? 'Validated' : 'Needs review'}
+
+            <span className={
+              data.validation.valid ? 'good' : 'bad'
+            }>
+              {data.validation.valid
+                ? 'Validated'
+                : 'Needs review'}
             </span>
           </div>
 
+          {/* Invoice Fields */}
           <div className="fields">
-            {['vendor', 'invoice_number', 'date', 'currency', 'tax', 'total'].map(k => (
-              <label key={k}>
-                {k.replace('_', ' ')}
+            {[
+              'vendor',
+              'invoice_number',
+              'date',
+              'currency',
+              'tax',
+              'total'
+            ].map(key => (
+              <label key={key}>
+                {key.replace('_', ' ')}
+
                 <input
                   type="text"
-                  inputMode={['tax', 'total'].includes(k) ? 'decimal' : 'text'}
-                  value={data[k] ?? ''}
-                  onChange={e => update(k, e.target.value)}
+                  inputMode={
+                    ['tax', 'total'].includes(key)
+                      ? 'decimal'
+                      : 'text'
+                  }
+                  value={data[key] ?? ''}
+                  onChange={e => update(key, e.target.value)}
                 />
               </label>
             ))}
           </div>
 
+          {/* Line Items */}
           <h3>Line items</h3>
 
           <div className="items">
-            {data.line_items.map((item, i) => (
-              <div className="item" key={i}>
+            {data.line_items.map((item, index) => (
+              <div className="item" key={index}>
+
                 <input
                   aria-label="Description"
-                  value={item.description}
-                  onChange={e => update('line_items',
-                    data.line_items.map((x, j) =>
-                      j === i ? { ...x, description: e.target.value } : x
-                    )
-                  )}
+                  value={item.description ?? ''}
+                  onChange={e =>
+                    updateItem(index, 'description', e.target.value)
+                  }
                 />
 
                 <input
@@ -190,11 +280,9 @@ function App() {
                   type="text"
                   inputMode="decimal"
                   value={item.quantity ?? ''}
-                  onChange={e => update('line_items',
-                    data.line_items.map((x, j) =>
-                      j === i ? { ...x, quantity: e.target.value } : x
-                    )
-                  )}
+                  onChange={e =>
+                    updateItem(index, 'quantity', e.target.value)
+                  }
                 />
 
                 <input
@@ -202,11 +290,9 @@ function App() {
                   type="text"
                   inputMode="decimal"
                   value={item.unit_price ?? ''}
-                  onChange={e => update('line_items',
-                    data.line_items.map((x, j) =>
-                      j === i ? { ...x, unit_price: e.target.value } : x
-                    )
-                  )}
+                  onChange={e =>
+                    updateItem(index, 'unit_price', e.target.value)
+                  }
                 />
 
                 <input
@@ -214,12 +300,11 @@ function App() {
                   type="text"
                   inputMode="decimal"
                   value={item.amount ?? ''}
-                  onChange={e => update('line_items',
-                    data.line_items.map((x, j) =>
-                      j === i ? { ...x, amount: e.target.value } : x
-                    )
-                  )}
+                  onChange={e =>
+                    updateItem(index, 'amount', e.target.value)
+                  }
                 />
+
               </div>
             ))}
           </div>
@@ -228,6 +313,7 @@ function App() {
             Confidence: {data.confidence}
           </p>
 
+          {/* Validation Results */}
           <div className="validation">
             <b>Validation results</b>
 
@@ -235,29 +321,51 @@ function App() {
               Calculated total: {data.validation.calculated_total}
             </p>
 
-            {data.validation.errors.map((x, i) => (
-              <p className="error" key={i}>⚠ {x}</p>
+            {data.validation.errors.map((message, index) => (
+              <p className="error" key={index}>
+                ⚠ {message}
+              </p>
             ))}
 
-            {data.validation.warnings.map((x, i) => (
-              <p className="warn" key={i}>⚠ {x}</p>
+            {data.validation.warnings.map((message, index) => (
+              <p className="warn" key={index}>
+                ⚠ {message}
+              </p>
             ))}
 
             {!data.validation.errors.length &&
               !data.validation.warnings.length && (
-                <p className="good">No issues detected.</p>
+                <p className="good">
+                  No issues detected.
+                </p>
               )}
           </div>
 
-          <button onClick={revalidate}>Revalidate</button>
-          <button onClick={exportCsv}>Export CSV</button>
-          <button className="secondary" onClick={() => setData(null)}>
+          {/* Actions */}
+          <button
+            onClick={revalidate}
+            disabled={validating}
+          >
+            {validating ? 'Revalidating...' : 'Revalidate'}
+          </button>
+
+          <button onClick={exportCsv}>
+            Export CSV
+          </button>
+
+          <button
+            className="secondary"
+            onClick={() => setData(null)}
+          >
             Clear result
           </button>
+
         </section>
       )}
 
-      <footer>Built with FastAPI, Gemini and React</footer>
+      <footer>
+        Built with FastAPI, Gemini and React
+      </footer>
     </main>
   );
 }
